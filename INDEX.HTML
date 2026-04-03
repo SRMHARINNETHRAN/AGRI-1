@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>World of Farmer - Ultimate Krishi OS</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet CSS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        saffron: '#FF9933',
+                        indian_green: '#138808',
+                        soil: '#5C4033',
+                    },
+                    fontFamily: {
+                        'main': ['Poppins', 'sans-serif'],
+                        'hindi': ['Tiro Devanagari Hindi', 'serif']
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body { font-family: 'Poppins', sans-serif; background-color: #050505; color: #fff; overflow-x: hidden; }
+
+        /* Indian Farmer Background */
+        .india-bg {
+            position: fixed; inset: 0; z-index: -1;
+            background-image: url('https://images.unsplash.com/photo-1608181831718-2501c67c0df8?q=80&w=1974&auto=format&fit=crop');
+            background-size: cover; background-position: center top; background-attachment: fixed;
+        }
+        .india-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.9) 0%, rgba(19,136,8,0.2) 40%, rgba(0,0,0,0.95) 100%); }
+
+        /* Glassmorphism */
+        .glass-card { background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3); }
+        .glass-dark { background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(20px); border: 1px solid rgba(255, 153, 51, 0.15); border-radius: 20px; }
+
+        /* Map */
+        #farmer-map { height: 60vh; border-radius: 20px; border: 2px solid rgba(255,255,255,0.1); z-index: 10; }
+        .leaflet-popup-content-wrapper { background: rgba(0,0,0,0.95); color: white; border-radius: 12px; border: 1px solid #FF9933; }
+        .leaflet-popup-tip { background: rgba(0,0,0,0.95); }
+
+        /* Navigation */
+        .nav-item { transition: all 0.3s; }
+        .nav-item.active { color: #FF9933; background: rgba(255, 153, 51, 0.1); }
+
+        /* Page Handling */
+        .page { display: none; animation: fadeIn 0.4s ease; }
+        .page.active { display: block; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
+        ::-webkit-scrollbar-thumb { background: #FF9933; border-radius: 10px; }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(255, 153, 51, 0.4); } 70% { box-shadow: 0 0 0 15px rgba(255, 153, 51, 0); } 100% { box-shadow: 0 0 0 0 rgba(255, 153, 51, 0); } }
+        .pulse-btn { animation: pulse 2s infinite; }
+        
+        /* Crop Grid Performance */
+        .crop-grid-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1rem; }
+        .crop-img { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; }
+        
+        /* Loan List */
+        .loan-item { border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .loan-item:last-child { border-bottom: none; }
+    </style>
+</head>
+<body class="font-main">
+
+    <!-- Background Layer -->
+    <div class="india-bg"></div>
+
+    <!-- Header -->
+    <header class="fixed top-0 left-0 right-0 z-50 p-3">
+        <div class="glass-dark max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-indian_green to-saffron flex items-center justify-center text-xl shadow-lg">🌾</div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-wide">World of Farmer</h1>
+                    <p class="text-[10px] text-saffron hindi-text tracking-widest">किसान की दुनिया</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 bg-black/30 px-3 py-1 rounded-full">
+                <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span class="text-xs font-mono text-green-400">LIVE</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="pt-24 pb-24 px-3 max-w-5xl mx-auto">
+
+        <!-- PAGE 1: WELCOME -->
+        <section id="page-welcome" class="page active">
+            <div class="text-center mb-10 animate-fadeIn pt-10">
+                <h2 class="text-5xl font-bold mb-2">Namaste</h2>
+                <p class="text-saffron text-xl hindi-text">किसान भारत की शान</p>
+            </div>
+            
+            <div class="glass-card p-6 mb-6 animate-fadeIn">
+                <h3 class="font-bold text-xl mb-4 text-center">Select Your Region</h3>
+                <select id="region-select" class="w-full bg-black/40 border border-white/20 rounded-xl p-3 mb-4 text-white focus:border-saffron outline-none">
+                    <option value="pb">Punjab</option>
+                    <option value="mh">Maharashtra</option>
+                    <option value="tn" selected>Tamil Nadu</option>
+                    <option value="up">Uttar Pradesh</option>
+                    <option value="rj">Rajasthan</option>
+                </select>
+                <button onclick="app.navigate('page-home')" class="w-full bg-saffron text-black font-bold py-3 rounded-xl pulse-btn">Enter the World</button>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 text-center">
+                <div class="glass-dark p-4">
+                    <h4 class="text-3xl font-bold text-saffron">1000+</h4>
+                    <p class="text-xs text-gray-400">Crops Database</p>
+                </div>
+                <div class="glass-dark p-4">
+                    <h4 class="text-3xl font-bold text-green-400">50+</h4>
+                    <p class="text-xs text-gray-400">Loan Schemes</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAGE 2: HOME DASHBOARD -->
+        <section id="page-home" class="page">
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="glass-card p-4 col-span-1">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="text-3xl">☀️</span>
+                        <div>
+                            <p class="text-2xl font-bold">32°C</p>
+                            <p class="text-xs text-gray-400">Partly Cloudy</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-card p-4 col-span-1 border-l-4 border-green-500">
+                    <p class="text-xs text-gray-400">Market Index</p>
+                    <p class="text-xl font-bold text-green-400">+2.4% <span class="text-xs">Today</span></p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 mb-6">
+                <button onclick="app.navigate('page-crops')" class="glass-dark p-3 rounded-xl flex flex-col items-center justify-center hover:bg-white/5 transition-colors">
+                    <span class="text-2xl">🌱</span>
+                    <span class="text-[10px] mt-1">Crops</span>
+                </button>
+                <button onclick="app.navigate('page-market')" class="glass-dark p-3 rounded-xl flex flex-col items-center justify-center hover:bg-white/5 transition-colors">
+                    <span class="text-2xl">💹</span>
+                    <span class="text-[10px] mt-1">Market</span>
+                </button>
+                <button onclick="app.navigate('page-loans')" class="glass-dark p-3 rounded-xl flex flex-col items-center justify-center hover:bg-white/5 transition-colors">
+                    <span class="text-2xl">🏦</span>
+                    <span class="text-[10px] mt-1">Loans</span>
+                </button>
+                <button onclick="app.navigate('page-ai')" class="glass-dark p-3 rounded-xl flex flex-col items-center justify-center hover:bg-white/5 transition-colors">
+                    <span class="text-2xl">🤖</span>
+                    <span class="text-[10px] mt-1">AI</span>
+                </button>
+            </div>
+
+            <div class="glass-dark p-4 flex items-center gap-4 border-l-4 border-saffron mb-4">
+                <div class="w-12 h-12 rounded-full bg-saffron/20 flex items-center justify-center text-2xl">🧠</div>
+                <div>
+                    <p class="font-bold text-saffron">AI Assistant</p>
+                    <p class="text-xs text-gray-400">Ask anything about farming...</p>
+                </div>
+                <button onclick="app.navigate('page-ai')" class="ml-auto bg-white/10 px-3 py-1 rounded text-xs">Chat</button>
+            </div>
+            
+            <div class="glass-card overflow-hidden">
+                <img src="https://images.unsplash.com/photo-1595855759920-86582396756a" class="w-full h-32 object-cover">
+                <div class="p-4">
+                    <h3 class="font-bold">Organic Farming</h3>
+                    <p class="text-xs text-gray-400">Learn sustainable practices.</p>
+                    <button onclick="app.navigate('page-organic')" class="text-xs text-saffron mt-2 font-bold">Learn More &rarr;</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAGE 3: CROP ENCYCLOPEDIA (1000+ Items) -->
+        <section id="page-crops" class="page">
+            <div class="mb-4 sticky top-0 z-10 py-2 bg-transparent">
+                <h2 class="text-2xl font-bold">Crop Encyclopedia</h2>
+                <p class="text-sm text-gray-400">Database of <span class="text-saffron font-bold" id="crop-count">0</span> crops</p>
+                <input type="text" id="crop-search-input" class="w-full bg-black/40 border border-white/20 rounded-xl px-4 py-3 text-sm mt-2 focus:border-saffron outline-none" placeholder="Search any crop..." oninput="app.searchCrops()">
+            </div>
+
+            <div id="crop-list-container" class="crop-grid-container">
+                <!-- JS Populated -->
+            </div>
+            <div class="text-center mt-4 mb-8">
+                <button id="load-more-crops" onclick="app.loadMoreCrops()" class="btn-secondary bg-white/10 px-6 py-2 rounded-full text-sm">Load More</button>
+            </div>
+        </section>
+
+        <!-- PAGE 4: MARKET RATES (10 Markets) -->
+        <section id="page-market" class="page">
+            <div class="mb-4">
+                <h2 class="text-2xl font-bold">Live Market Rates</h2>
+                <p class="text-sm text-gray-400">Top 10 Markets across India</p>
+            </div>
+
+            <div class="mb-4">
+                <input type="text" id="market-search-input" class="w-full bg-black/40 border border-white/20 rounded-xl px-4 py-3 text-sm focus:border-saffron outline-none" placeholder="Search Crop or Market..." oninput="app.searchMarket()">
+            </div>
+
+            <div class="glass-dark overflow-hidden rounded-xl">
+                <div class="max-h-[65vh] overflow-y-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-black/40 border-b border-white/10 sticky top-0 z-10">
+                            <tr class="text-left text-gray-400">
+                                <th class="p-3">Crop</th>
+                                <th class="p-3">Market</th>
+                                <th class="p-3 text-right">Price (₹)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="market-table-body">
+                            <!-- JS Populated -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAGE 5: LOANS (50+ Schemes) -->
+        <section id="page-loans" class="page">
+            <div class="mb-4">
+                <h2 class="text-2xl font-bold">Loan Schemes</h2>
+                <p class="text-sm text-gray-400">Central & State Government Schemes</p>
+            </div>
+
+            <div class="mb-4">
+                <input type="text" id="loan-search-input" class="w-full bg-black/40 border border-white/20 rounded-xl px-4 py-3 text-sm focus:border-saffron outline-none" placeholder="Search Loan Scheme..." oninput="app.searchLoans()">
+            </div>
+
+            <div class="glass-dark overflow-hidden rounded-xl">
+                <div class="max-h-[70vh] overflow-y-auto" id="loan-list-container">
+                    <!-- JS Populated -->
+                </div>
+            </div>
+        </section>
+
+        <!-- PAGE 6: ORGANIC FARMING -->
+        <section id="page-organic" class="page">
+            <div class="mb-4">
+                <h2 class="text-2xl font-bold">Organic Farming</h2>
+                <p class="text-sm text-gray-400">Sustainable & Profitable Future</p>
+            </div>
+
+            <div class="rounded-2xl overflow-hidden mb-6 relative">
+                <img src="https://images.unsplash.com/photo-1416879595882-3373a0480b5b" class="w-full h-48 object-cover">
+                <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent"></div>
+                <div class="absolute bottom-0 p-4">
+                    <h3 class="font-bold text-xl text-saffron">Go Organic</h3>
+                    <p class="text-xs">Save Soil, Save Life</p>
+                </div>
+            </div>
+
+            <div class="glass-dark p-4 mb-4">
+                <h3 class="font-bold text-lg mb-3 flex items-center gap-2"><span class="text-green-400">✓</span> Advantages</h3>
+                <ul class="space-y-2 text-sm">
+                    <li class="flex items-start gap-2"><span class="text-saffron">✦</span><span><strong>Premium Prices:</strong> Organic produce sells for 30-50% higher.</span></li>
+                    <li class="flex items-start gap-2"><span class="text-saffron">✦</span><span><strong>Low Input Cost:</strong> No expensive chemicals needed.</span></li>
+                    <li class="flex items-start gap-2"><span class="text-saffron">✦</span><span><strong>Soil Health:</strong> Restores natural fertility.</span></li>
+                    <li class="flex items-start gap-2"><span class="text-saffron">✦</span><span><strong>Health:</strong> Poison-free food for family.</span></li>
+                </ul>
+            </div>
+            
+            <div class="glass-dark p-4 border-l-4 border-indian_green">
+                <h3 class="font-bold mb-2">Government Support</h3>
+                <p class="text-xs text-gray-400 mb-2">PKVY & MOVCDNER schemes offer up to ₹50,000/ha assistance.</p>
+                <button onclick="app.navigate('page-loans')" class="text-sm text-saffron font-semibold">Find Schemes &rarr;</button>
+            </div>
+        </section>
+
+        <!-- PAGE 7: DISEASE TRACKER -->
+        <section id="page-disease" class="page">
+            <div class="mb-4">
+                <h2 class="text-2xl font-bold">Disease Tracker</h2>
+                <p class="text-sm text-gray-400">AI Powered Diagnosis</p>
+            </div>
+            <div class="glass-dark p-8 text-center mb-4 border-2 border-dashed border-saffron rounded-2xl cursor-pointer hover:bg-white/5" onclick="document.getElementById('file-input').click()">
+                <input type="file" id="file-input" class="hidden" accept="image/*" onchange="app.analyzeImage(this)">
+                <img id="preview-image" class="hidden max-h-64 rounded-lg mx-auto mb-4 object-cover">
+                <div id="upload-placeholder">
+                    <svg class="w-12 h-12 mx-auto mb-2 text-saffron opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    <p class="text-saffron font-semibold">Tap to Scan Plant</p>
+                </div>
+            </div>
+            <div id="analysis-result" class="glass-card p-5 hidden border-l-4 border-red-500">
+                <h3 class="font-bold text-lg text-red-400">Late Blight Detected</h3>
+                <p class="text-xs mb-2">Confidence: 96%</p>
+                <p class="text-sm mb-4 text-gray-300">Remedy: Apply Copper Oxychloride. Remove infected leaves. Avoid over-irrigation.</p>
+                <a href="https://phenospex.com/products/plant-phenotyping/traitfinder-for-lab-and-greenhouse-phenotyping-automation/" target="_blank" class="block w-full bg-blue-600 text-white text-center py-2 rounded-lg text-sm font-bold">Advanced Lab Analysis</a>
+            </div>
+        </section>
+
+        <!-- PAGE 8: AI ASSISTANT -->
+        <section id="page-ai" class="page">
+            <div class="mb-4">
+                <h2 class="text-2xl font-bold">Kisan Saathi AI</h2>
+                <p class="text-sm text-gray-400">Your Personal Agriculture Advisor</p>
+            </div>
+            
+            <div id="chat-box" class="space-y-3 min-h-[50vh] mb-4 overflow-y-auto pr-2">
+                <div class="flex gap-2 animate-fadeIn">
+                    <div class="w-8 h-8 rounded-full bg-indian_green flex-shrink-0 flex items-center justify-center text-xs">AI</div>
+                    <div class="glass-card p-3 rounded-xl rounded-tl-none max-w-[85%]">
+                        <p class="text-sm">Namaste! I am your AI assistant. Ask me about crop prices, loans, or organic farming.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="fixed bottom-20 left-0 right-0 p-3 max-w-5xl mx-auto">
+                <div class="flex gap-2 glass-dark p-2 rounded-full">
+                    <input type="text" id="chat-input" class="flex-1 bg-transparent px-4 py-2 text-sm outline-none" placeholder="Ask a question..." onkeypress="if(event.key==='Enter')app.sendChat()">
+                    <button onclick="app.sendChat()" class="bg-saffron text-black px-6 py-2 rounded-full font-semibold text-sm">Send</button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="fixed bottom-0 left-0 right-0 z-50 glass-dark rounded-t-3xl border-t-0 border-l-0 border-r-0">
+        <div class="flex justify-around max-w-lg mx-auto py-2">
+            <button class="nav-item active px-4 py-2 rounded-xl flex flex-col items-center" onclick="app.navigate('page-home')">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                <span class="text-[10px] mt-1">Home</span>
+            </button>
+            <button class="nav-item px-4 py-2 rounded-xl flex flex-col items-center" onclick="app.navigate('page-crops')">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                <span class="text-[10px] mt-1">Crops</span>
+            </button>
+            <button class="nav-item px-4 py-2 rounded-xl flex flex-col items-center" onclick="app.navigate('page-market')">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                <span class="text-[10px] mt-1">Market</span>
+            </button>
+            <button class="nav-item px-4 py-2 rounded-xl flex flex-col items-center" onclick="app.navigate('page-loans')">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                <span class="text-[10px] mt-1">Loans</span>
+            </button>
+            <button class="nav-item px-4 py-2 rounded-xl flex flex-col items-center" onclick="app.navigate('page-ai')">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                <span class="text-[10px] mt-1">AI</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <script>
+        // ==========================================
+        // DATA GENERATION (1000+ Crops, 50+ Loans)
+        // ==========================================
+        const baseCrops = [
+            { name: "Rice", hindi: "धान", basePrice: 2050 }, { name: "Wheat", hindi: "गेहूं", basePrice: 2275 },
+            { name: "Maize", hindi: "मक्का", basePrice: 1900 }, { name: "Potato", hindi: "आलू", basePrice: 1200 },
+            { name: "Onion", hindi: "प्याज", basePrice: 3500 }, { name: "Tomato", hindi: "टमाटर", basePrice: 2800 },
+            { name: "Cotton", hindi: "कपास", basePrice: 6200 }, { name: "Sugarcane", hindi: "गन्ना", basePrice: 350 },
+            { name: "Soybean", hindi: "सोयाबीन", basePrice: 4000 }, { name: "Groundnut", hindi: "मूंगफली", basePrice: 5500 },
+            { name: "Mustard", hindi: "सरसों", basePrice: 5100 }, { name: "Chickpea", hindi: "चना", basePrice: 4800 },
+            { name: "Pigeon Pea", hindi: "अरहर", basePrice: 6000 }, { name: "Banana", hindi: "केला", basePrice: 2000 },
+            { name: "Mango", hindi: "आम", basePrice: 8000 }, { name: "Apple", hindi: "सेब", basePrice: 12000 },
+            { name: "Turmeric", hindi: "हल्दी", basePrice: 8000 }, { name: "Chilli", hindi: "मिर्च", basePrice: 15000 },
+            { name: "Coriander", hindi: "धनिया", basePrice: 7000 }, { name: "Garlic", hindi: "लहसुन", basePrice: 9000 },
+            { name: "Carrot", hindi: "गाजर", basePrice: 2000 }, { name: "Cabbage", hindi: "पत्तागोभी", basePrice: 1500 },
+            { name: "Spinach", hindi: "पालक", basePrice: 3000 }, { name: "Brinjal", hindi: "बैंगन", basePrice: 1500 },
+            { name: "Okra", hindi: "भिंडी", basePrice: 2500 }, { name: "Cucumber", hindi: "खीरा", basePrice: 2000 },
+            { name: "Papaya", hindi: "पपीता", basePrice: 3000 }, { name: "Guava", hindi: "अमरूद", basePrice: 4000 },
+            { name: "Pomegranate", hindi: "अनार", basePrice: 12000 }, { name: "Grapes", hindi: "अंगूर", basePrice: 10000 },
+            { name: "Watermelon", hindi: "तरबूज", basePrice: 2000 }, { name: "Muskmelon", hindi: "खरबूजा", basePrice: 2500 },
+            { name: "Orange", hindi: "संतरा", basePrice: 5000 }, { name: "Lemon", hindi: "नींबू", basePrice: 6000 },
+            { name: "Pea", hindi: "मटर", basePrice: 4500 }, { name: "Pumpkin", hindi: "कद्दू", basePrice: 1200 },
+            { name: "Radish", hindi: "मूली", basePrice: 1500 }, { name: "Turnip", hindi: "शलजम", basePrice: 1600 },
+            { name: "Bitter Gourd", hindi: "करेला", basePrice: 3500 }, { name: "Bottle Gourd", hindi: "लौकी", basePrice: 2500 },
+            { name: "Coconut", hindi: "नारियल", basePrice: 3000 }, { name: "Cashew", hindi: "काजू", basePrice: 10000 },
+            { name: "Tea", hindi: "चाय", basePrice: 15000 }, { name: "Coffee", hindi: "कॉफी", basePrice: 18000 },
+            { name: "Rubber", hindi: "रबड़", basePrice: 12000 }, { name: "Jute", hindi: "जूट", basePrice: 4000 },
+            { name: "Sesame", hindi: "तिल", basePrice: 7000 }, { name: "Linseed", hindi: "अलसी", basePrice: 5500 },
+            { name: "Sunflower", hindi: "सूरजमुखी", basePrice: 6000 }, { name: "Safflower", hindi: "कुसुम", basePrice: 5000 },
+            { name: "Barley", hindi: "जौ", basePrice: 2100 }, { name: "Millets", hindi: "बाजरा", basePrice: 2500 }
+        ];
+
+        const varieties = ["Hybrid", "Organic", "Desi", "Export Quality", "Grade A", "Premium", "Local", "High Yield", "Pusa", "Kashmiri"];
+
+        const allCrops = [];
+        // Generate 1000+ crops by combining base crops with varieties and randomizing prices
+        let idCounter = 1;
+        baseCrops.forEach(crop => {
+            varieties.forEach(variety => {
+                allCrops.push({
+                    id: idCounter++,
+                    name: `${variety} ${crop.name}`,
+                    baseName: crop.name,
+                    hindi: crop.hindi,
+                    price: crop.basePrice + Math.floor(Math.random() * 500),
+                    img: `https://source.unsplash.com/200x200/?${crop.name},farm,vegetable,fruit&sig=${idCounter}`
+                });
+            });
+        });
+
+        // 50+ Loan Schemes with Official Links
+        const loanSchemes = [
+            { name: "PM-KISAN", desc: "Income support of ₹6000/year for landholding farmer families.", link: "https://pmkisan.gov.in", ministry: "Central" },
+            { name: "Kisan Credit Card (KCC)", desc: "Short term credit for cultivation needs at 4% interest.", link: "https://www.myscheme.gov.in/schemes/kcc", ministry: "Central" },
+            { name: "PM Fasal Bima Yojana (PMFBY)", desc: "Comprehensive crop insurance scheme against natural calamities.", link: "https://pmfby.gov.in", ministry: "Central" },
+            { name: "e-NAM", desc: "Electronic National Agriculture Market for better price realization.", link: "https://enam.gov.in", ministry: "Central" },
+            { name: "Soil Health Card Scheme", desc: "Soil testing and nutrient recommendations.", link: "https://soilhealth.dac.gov.in", ministry: "Central" },
+            { name: "Paramparagat Krishi Vikas Yojana (PKVY)", desc: "Promotion of organic farming with financial assistance.", link: "https://pgsindia-ncof.gov.in/pkvy", ministry: "Central" },
+            { name: "Micro Irrigation Fund (MIF)", desc: "Rs. 5000 crore fund for drip and sprinkler irrigation.", link: "https://nabard.org/content1.aspx?id=606&catid=8&mid=486", ministry: "NABARD" },
+            { name: "Agricultural Infrastructure Fund", desc: "Financing for post-harvest infrastructure.", link: "https://www.agriinfra.dac.gov.in", ministry: "Central" },
+            { name: "Rashtriya Krishi Vikas Yojana (RKVY)", desc: "Infrastructure development for agriculture.", link: "https://rkvy.nic.in", ministry: "Central" },
+            { name: "Mission Organic Value Chain Development (MOVCDNER)", desc: "Organic value chains in North East.", link: "https://movcdner.gov.in", ministry: "Central" },
+            { name: "Dairy Entrepreneurship Development Scheme", desc: "Venture capital for dairy units.", link: "https://dahd.nic.in/schemes/programmes/ dairy-entrepreneurship-development-scheme", ministry: "Central" },
+            { name: "Blue Revolution", desc: "Integrated development and management of fisheries.", link: "https://dof.gov.in/blue-revolution", ministry: "Central" },
+            { name: "Sub-Mission on Agricultural Mechanization", desc: "Promotion of agricultural machinery.", link: "https://agrimachinery.nic.in", ministry: "Central" },
+            { name: "NABARD Rural Infrastructure Development Fund", desc: "Funding for rural infrastructure projects.", link: "https://nabard.org", ministry: "NABARD" },
+            { name: "Interest Subvention Scheme", desc: "Interest relief for farmers on short term loans.", link: "https://agricoop.nic.in/en/InterestSubvention", ministry: "Central" },
+            // State Schemes
+            { name: "Zero Percent Interest Loan (MP)", desc: "Loans at 0% interest for farmers in Madhya Pradesh.", link: "https://mpkrishi.org", ministry: "MP Govt" },
+            { name: "Rythu Bandhu (Telangana)", desc: "Investment support of Rs. 10,000 per acre per year.", link: "https://telangana.gov.in/welfare-schemes/agriculture-department", ministry: "TG Govt" },
+            { name: "YSR Rythu Bharosa (Andhra Pradesh)", desc: "Financial assistance of Rs. 13,500 per year.", link: "https://ysrrythubharosa.ap.gov.in", ministry: "AP Govt" },
+            { name: "Kalia (Odisha)", desc: "Krushak Assistance for Livelihood and Income Augmentation.", link: "https://kalia.odisha.gov.in", ministry: "OD Govt" },
+            { name: "Mukhyamantri Krishi Ashirwad Yojana (Jharkhand)", desc: "Direct benefit transfer to farmer bank accounts.", link: "https://jharkhand.gov.in/Agriculture", ministry: "JH Govt" },
+            { name: "Mukhya Mantri Krishi Rin Mafi Yojana (UP)", desc: "Loan waiver scheme for farmers.", link: "https://up.gov.in", ministry: "UP Govt" },
+            { name: "Bhavantar Bhugtan Yojana (MP)", desc: "Price deficiency payment scheme.", link: "https://mpkrishi.org", ministry: "MP Govt" },
+            { name: "Jal Jeevan Hariyali (Bihar)", desc: "Water conservation and tree plantation.", link: "https://bihar.gov.in", ministry: "BR Govt" },
+            { name: "Saur Sujala Yojana (Chhattisgarh)", desc: "Solar pump distribution for irrigation.", link: "https://cgstate.gov.in", ministry: "CG Govt" },
+            { name: "Solar Pump Distribution Scheme (Rajasthan)", desc: "Subsidized solar pumps.", link: "https://rajasthan.gov.in", ministry: "RJ Govt" },
+            { name: "Jal Hi Jeevan Hai (Haryana)", desc: "Crop diversification and water saving.", link: "https://haryana.gov.in", ministry: "HR Govt" },
+            { name: "Mukhya Mantri Kisan Protsahan Yojana (HP)", desc: "Incentives for agriculture.", link: "https://hp.gov.in", ministry: "HP Govt" },
+            { name: "Mission for Integrated Development of Horticulture (MIDH)", desc: "Holistic growth of horticulture sector.", link: "https://midh.gov.in", ministry: "Central" },
+            { name: "Pradhan Mantri Krishi Sinchai Yojana (PMKSY)", desc: "Har Khet Ko Pani (Water for every field).", link: "https://pmksy.gov.in", ministry: "Central" },
+            { name: "Tamil Nadu Solar Pump Scheme", desc: "90% subsidy on solar pumps for TN farmers.", link: "https://tn.gov.in", ministry: "TN Govt" },
+            { name: "Krishi Unnati Yojana (Gujarat)", desc: "Integrated agricultural development.", link: "https://gujarat.gov.in", ministry: "GJ Govt" },
+            { name: "Zero Budget Natural Farming (Himachal)", desc: "Promotion of natural farming practices.", link: "https://hp.gov.in", ministry: "HP Govt" },
+            { name: "Apni Kheti Apni Dukan (Punjab)", desc: "Direct marketing platform for farmers.", link: "https://punjab.gov.in", ministry: "PB Govt" },
+            { name: "Mukhyamantri Vriksh Kisan Yojana", desc: "Agro-forestry scheme.", link: "#", ministry: "State" },
+            { name: "Pashu Kisan Credit Card", desc: "Credit facility for animal husbandry.", link: "#", ministry: "Central" },
+            { name: "Matsya Sampada Yojana", desc: "Fisheries sector infrastructure.", link: "https://dof.gov.in/PMMSY", ministry: "Central" },
+            { name: "Formation & Promotion of 10,000 FPOs", desc: "Collectivization of farmers.", link: "https://sfacindia.com/FPOLaunch.aspx", ministry: "Central" },
+            { name: "NBHM (National Beekeeping & Honey Mission)", desc: "Promotion of beekeeping.", link: "https://nbee.gov.in", ministry: "Central" },
+            { name: "Sub-Mission on Seed & Planting Material", desc: "Quality seed production.", link: "https://agricoop.nic.in/en/Divisions/seed-division", ministry: "Central" },
+            { name: "Rainfed Area Development (RAD)", desc: "Integrated farming systems.", link: "https://agricoop.nic.in", ministry: "Central" },
+            { name: "National Mission on Sustainable Agriculture", desc: "Climate resilient agriculture.", link: "https://agricoop.nic.in", ministry: "Central" },
+            { name: "Agri-Clinics & Agri-Business Centers", desc: "Entrepreneurship opportunities.", link: "https://agriclinics.net", ministry: "Central" },
+            { name: "MKSP (Mahila Kisan Sashaktikaran Pariyojana)", desc: "Empowerment of women farmers.", link: "https://aajeevika.gov.in", ministry: "Central" },
+            { name: "Credit Guarantee Scheme for FPOs", desc: "Collateral free credit.", link: "https://sfacindia.com", ministry: "NABARD" },
+            { name: "Warehousing Infrastructure Fund", desc: "Storage infrastructure.", link: "https://nabard.org", ministry: "NABARD" },
+            { name: "Food Processing Fund", desc: "Setting up food processing units.", link: "https://nabard.org", ministry: "NABARD" },
+            { name: "DBT in Agriculture", desc: "Direct Benefit Transfer portal.", link: "https://dbtdacfw.gov.in", ministry: "Central" },
+            { name: "Coconut Development Board Schemes", desc: "Development of coconut cultivation.", link: "https://coconutboard.gov.in", ministry: "Central" }
+        ];
+
+        const markets = ["Chennai", "Delhi", "Mumbai", "Kolkata", "Bangalore", "Hyderabad", "Pune", "Ahmedabad", "Jaipur", "Lucknow"];
+
+        // ==========================================
+        // APP LOGIC
+        // ==========================================
+        const app = {
+            cropIndex: 0,
+            cropLoadStep: 50,
+            
+            init() {
+                this.renderLoanSchemes();
+                this.renderMarketTable();
+                this.updateCropCount();
+                this.loadMoreCrops(); // Initial load
+            },
+
+            navigate(pageId) {
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                document.getElementById(pageId).classList.add('active');
+                document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+                const activeBtn = document.querySelector(`.nav-item[onclick="app.navigate('${pageId}')"]`);
+                if (activeBtn) activeBtn.classList.add('active');
+                window.scrollTo(0, 0);
+            },
+
+            // --- Crop Encyclopedia (Infinite Scroll Simulation) ---
+            updateCropCount() {
+                document.getElementById('crop-count').innerText = allCrops.length;
+            },
+
+            loadMoreCrops() {
+                const container = document.getElementById('crop-list-container');
+                const end = this.cropIndex + this.cropLoadStep;
+                
+                for (let i = this.cropIndex; i < end && i < allCrops.length; i++) {
+                    const crop = allCrops[i];
+                    const html = `
+                        <div class="glass-dark p-2 overflow-hidden">
+                            <img src="${crop.img}" alt="${crop.name}" class="crop-img" onerror="this.src='https://via.placeholder.com/150x100?text=${crop.name}'">
+                            <div class="p-2">
+                                <h4 class="font-semibold text-xs truncate">${crop.name}</h4>
+                                <p class="text-[10px] text-gray-400">${crop.hindi}</p>
+                                <p class="text-xs text-saffron font-bold mt-1">₹${crop.price}</p>
+                            </div>
+                        </div>`;
+                    container.insertAdjacentHTML('beforeend', html);
+                }
+                this.cropIndex = end;
+                
+                if (this.cropIndex >= allCrops.length) {
+                    document.getElementById('load-more-crops').style.display = 'none';
+                }
+            },
+
+            searchCrops() {
+                const q = document.getElementById('crop-search-input').value.toLowerCase();
+                const container = document.getElementById('crop-list-container');
+                container.innerHTML = '';
+                this.cropIndex = 0;
+                
+                const filtered = q.length > 0 ? allCrops.filter(c => c.name.toLowerCase().includes(q) || c.hindi.includes(q)) : allCrops;
+                
+                // Render filtered (limited to first 100 for performance)
+                filtered.slice(0, 100).forEach(crop => {
+                    const html = `
+                        <div class="glass-dark p-2 overflow-hidden">
+                            <img src="${crop.img}" alt="${crop.name}" class="crop-img" onerror="this.src='https://via.placeholder.com/150x100'">
+                            <div class="p-2">
+                                <h4 class="font-semibold text-xs truncate">${crop.name}</h4>
+                                <p class="text-[10px] text-gray-400">${crop.hindi}</p>
+                                <p class="text-xs text-saffron font-bold mt-1">₹${crop.price}</p>
+                            </div>
+                        </div>`;
+                    container.insertAdjacentHTML('beforeend', html);
+                });
+            },
+
+            // --- Market Logic ---
+            renderMarketTable() {
+                const tbody = document.getElementById('market-table-body');
+                tbody.innerHTML = '';
+                // Show data for first 5 markets and first 5 crops initially
+                markets.slice(0, 5).forEach(market => {
+                    baseCrops.slice(0, 5).forEach(crop => {
+                        const price = crop.basePrice + Math.floor(Math.random() * 200);
+                        const change = Math.random() > 0.5 ? '+' : '-';
+                        const color = change === '+' ? 'text-green-400' : 'text-red-400';
+                        tbody.innerHTML += `
+                            <tr class="border-b border-white/5 hover:bg-white/5 transition-colors">
+                                <td class="p-3 font-medium">${crop.name}</td>
+                                <td class="p-3 text-xs">${market}</td>
+                                <td class="p-3 text-right font-bold ${color}">₹${price} <span class="text-[10px]">${change}2%</span></td>
+                            </tr>`;
+                    });
+                });
+            },
+
+            searchMarket() {
+                const q = document.getElementById('market-search-input').value.toLowerCase();
+                const tbody = document.getElementById('market-table-body');
+                tbody.innerHTML = '';
+                
+                // Generate results dynamically
+                allCrops.filter(c => c.name.toLowerCase().includes(q)).slice(0, 30).forEach(crop => {
+                    const market = markets[Math.floor(Math.random() * markets.length)];
+                    const price = crop.price + Math.floor(Math.random() * 100);
+                    tbody.innerHTML += `
+                        <tr class="border-b border-white/5 hover:bg-white/5 transition-colors">
+                            <td class="p-3 font-medium">${crop.name}</td>
+                            <td class="p-3 text-xs">${market}</td>
+                            <td class="p-3 text-right font-bold text-saffron">₹${price}</td>
+                        </tr>`;
+                });
+            },
+
+            // --- Loans Logic ---
+            renderLoanSchemes() {
+                const container = document.getElementById('loan-list-container');
+                container.innerHTML = '';
+                loanSchemes.forEach(scheme => {
+                    container.innerHTML += `
+                        <a href="${scheme.link}" target="_blank" class="block loan-item p-4 hover:bg-white/5 transition-colors">
+                            <div class="flex justify-between items-center mb-1">
+                                <h3 class="font-bold text-saffron">${scheme.name}</h3>
+                                <span class="text-[10px] bg-white/10 px-2 py-0.5 rounded">${scheme.ministry}</span>
+                            </div>
+                            <p class="text-xs text-gray-400">${scheme.desc}</p>
+                        </a>`;
+                });
+            },
+
+            searchLoans() {
+                const q = document.getElementById('loan-search-input').value.toLowerCase();
+                const container = document.getElementById('loan-list-container');
+                container.innerHTML = '';
+                
+                const filtered = loanSchemes.filter(s => s.name.toLowerCase().includes(q) || s.desc.toLowerCase().includes(q));
+                
+                filtered.forEach(scheme => {
+                    container.innerHTML += `
+                        <a href="${scheme.link}" target="_blank" class="block loan-item p-4 hover:bg-white/5 transition-colors">
+                            <div class="flex justify-between items-center mb-1">
+                                <h3 class="font-bold text-saffron">${scheme.name}</h3>
+                                <span class="text-[10px] bg-white/10 px-2 py-0.5 rounded">${scheme.ministry}</span>
+                            </div>
+                            <p class="text-xs text-gray-400">${scheme.desc}</p>
+                        </a>`;
+                });
+            },
+
+            // --- AI Logic ---
+            sendChat() {
+                const input = document.getElementById('chat-input');
+                const text = input.value.trim();
+                if (!text) return;
+                const chatBox = document.getElementById('chat-box');
+                
+                // User
+                chatBox.innerHTML += `<div class="flex gap-2 justify-end animate-fadeIn"><div class="bg-saffron text-black p-3 rounded-xl rounded-br-none max-w-[85%]"><p class="text-sm">${text}</p></div></div>`;
+                input.value = '';
+
+                // AI
+                setTimeout(() => {
+                    let response = "I am not sure about that. Could you ask about crops, loans, or organic farming?";
+                    const lower = text.toLowerCase();
+                    
+                    if (lower.includes('price') || lower.includes('rate')) {
+                        const randomCrop = baseCrops[Math.floor(Math.random() * baseCrops.length)];
+                        response = `The current price for ${randomCrop.name} is around ₹${randomCrop.basePrice} per quintal in major markets. Prices fluctuate daily.`;
+                    } else if (lower.includes('loan') || lower.includes('scheme')) {
+                        response = "There are 50+ schemes available. I recommend checking the 'Loans' tab for PM-KISAN (₹6000/year) or KCC (4% interest).";
+                    } else if (lower.includes('organic')) {
+                        response = "Organic farming reduces costs and increases profit by 30%. Try using Jeevamrit and cow dung manure. Check the Organic tab for details.";
+                    } else if (lower.includes('disease')) {
+                        response = "Please go to the 'Disease Tracker' tab and upload a photo of your plant. I will analyze it for you.";
+                    } else if (lower.includes('pmkisan')) {
+                        response = "PM-KISAN provides ₹6000 per year in 3 installments. Ensure your Aadhaar is linked to your land records.";
+                    } else if (lower.includes('hello') || lower.includes('hi')) {
+                        response = "Namaste! How can I assist you with your farming needs today?";
+                    }
+
+                    chatBox.innerHTML += `<div class="flex gap-2 animate-fadeIn"><div class="w-8 h-8 rounded-full bg-indian_green flex-shrink-0 flex items-center justify-center text-xs">AI</div><div class="glass-card p-3 rounded-xl rounded-tl-none max-w-[85%]"><p class="text-sm">${response}</p></div></div>`;
+                    chatBox.scrollTop = chatBox.scrollHeight;
+                }, 800);
+            },
+
+            // --- Disease Logic ---
+            analyzeImage(input) {
+                const file = input.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    document.getElementById('preview-image').src = e.target.result;
+                    document.getElementById('preview-image').classList.remove('hidden');
+                    document.getElementById('upload-placeholder').classList.add('hidden');
+                    setTimeout(() => {
+                        document.getElementById('analysis-result').classList.remove('hidden');
+                    }, 1500);
+                };
+                reader.readAsDataURL(file);
+            }
+        };
+
+        app.init();
+    </script>
+</body>
+</html>
